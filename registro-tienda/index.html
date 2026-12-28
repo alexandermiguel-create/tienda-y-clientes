@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro de la tienda</title>
+<meta name="claude:search" content="Registro de entradas, salidas y ganancia para una tienda de frituras y abarrotes. Recibe los pedidos de los clientes al momento. La persona encargada anota productos comprados por pieza o por paquete, su precio de venta y cada venta, y ve cuánto queda en un estante 3D rojo y amarillo. Inventario, control de existencias, punto de venta sencillo.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* COLORES de toda la página */
+:root{color-scheme:light dark;--rojo:#cf2118;--amarillo:#ffc72c;--cafe:#35100c;--bg:light-dark(#fff,#210806);--ink:light-dark(#35100c,#fff1e4);--suave:light-dark(#ffefc4,#45170f);--gana:light-dark(#0b6b38,#7fdc9f);--alerta:light-dark(#b3150c,#ff9c86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.cifra{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:32px}
+.banda{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.centro{max-width:1200px;margin:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--suave);font-weight:900;cursor:pointer}
+.pri{background:var(--amarillo);color:var(--cafe)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--bg)}
+:focus-visible{outline:3px solid #1673e6;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- AVISO fijo cuando llega un pedido nuevo -->
+<style>#alerta{position:sticky;top:0;z-index:5;display:block;width:100%;min-height:52px;border-radius:0;background:var(--amarillo);color:var(--cafe);font-size:18px}</style>
+<button id="alerta" hidden></button>
+
+<!-- ARRIBA: nombre de la tienda, estante 3D y venta rápida -->
+<style>
+header{background:var(--rojo);color:#fff}
+.nota{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin:0;padding:6px max(5vw,16px);background:#9d140d;color:#fff;font-size:14px}
+.nota button{background:#fff;color:var(--cafe)}
+.arriba{display:grid;grid-template-columns:1.35fr 1fr;gap:12px 40px;align-items:center;max-width:1280px;margin:auto;padding:16px max(5vw,16px) 24px}
+#nombre{border:0;border-bottom:3px dashed #ffffff90;border-radius:0;padding:0;background:none;color:#fff;font:400 clamp(30px,5vw,44px)/1.2 "Lilita One",Impact,sans-serif}
+#nombre::placeholder{color:#fff;opacity:.85}
+#vista{height:clamp(330px,46vw,500px);position:relative;touch-action:pan-y;cursor:grab}
+#vista canvas{display:block}
+#vista p{padding:40px 0}
+.pag{display:flex;align-items:center;justify-content:center;gap:12px}
+.pag button{color:var(--cafe);background:#fff}
+.sel{background:#fff;color:var(--cafe);border-radius:20px;padding:20px;margin-top:20px}
+.sel .cifra{font-size:30px}.sel p{margin:6px 0 14px}
+.sel .pri{width:100%;font-size:18px;min-height:54px}
+@media(max-width:680px){.arriba{grid-template-columns:1fr}.izq{order:2}.der{display:contents}.sel{order:3;margin:0}#nombre{order:1}}
+</style>
+<header>
+  <p class="nota" id="aviso"><span>Los productos y movimientos que ves son de ejemplo.</span><button id="limpiar">Quitar ejemplos y empezar</button></p>
+  <div class="arriba">
+    <div class="izq">
+      <div id="vista" role="img" aria-label="Estante 3D con los productos y cuántos quedan"></div>
+      <div class="pag" id="pag" hidden><button id="ant" aria-label="Estante anterior">‹</button><span id="numpag"></span><button id="sig" aria-label="Estante siguiente">›</button></div>
+    </div>
+    <div class="der">
+      <input id="nombre" aria-label="Nombre de la tienda" placeholder="Nombre de la tienda" maxlength="40" autocomplete="off">
+      <div class="sel" id="sel" aria-live="polite"></div>
+    </div>
+  </div>
+</header>
+
+<!-- PEDIDOS que mandan los clientes -->
+<style>
+#pedidos{scroll-margin-top:40px}#pedidos ul{margin:8px 0;padding-left:20px}
+#nuevos,#hechos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px;margin-top:16px}
+.ped{border:3px solid var(--suave);border-radius:18px;padding:16px}
+.ped.nuevo{border-color:var(--rojo)}
+.ped h3{margin:0;font-size:20px;overflow-wrap:anywhere}.ped p{margin:6px 0;overflow-wrap:anywhere}.ped .cifra{font-size:28px}
+.ped .acc{margin-top:12px}.ped a{color:inherit;font-weight:900}
+#acceso{max-width:440px;grid-template-columns:1fr}
+</style>
+<section class="banda" id="pedidos"><div class="centro">
+  <div class="cab"><h2 id="tPedidos">Pedidos de clientes</h2><button id="salir" hidden>Cerrar sesión</button></div>
+  <form id="acceso" hidden><label>Correo del dueño<input id="correo" type="email" autocomplete="username" required></label><label>Contraseña<input id="clave" type="password" autocomplete="current-password" required></label><button class="pri">Entrar para ver pedidos</button></form>
+  <p id="avisoPed" role="status"></p>
+  <div id="nuevos"></div>
+  <details id="term" hidden><summary>Pedidos terminados</summary><div id="hechos"></div></details>
+</div></section>
+
+<!-- GANANCIA: resumen por periodo -->
+<style>
+#dinero{background:var(--amarillo);color:var(--cafe)}
+.cab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+#periodo{width:auto;background:#fff;color:var(--cafe);border-color:var(--cafe)}
+.cifras{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:18px 28px;margin-top:18px;align-items:end}
+.cifras .cifra{display:block;font-size:28px;overflow-wrap:anywhere}
+.cifras div:first-child .cifra{font-size:clamp(42px,6vw,60px)}
+@media(max-width:680px){.cifras{grid-template-columns:1fr 1fr}.cifras div:first-child{grid-column:1/-1}}
+</style>
+<section class="banda" id="dinero"><div class="centro">
+  <div class="cab"><h2>Tu ganancia</h2>
+    <select id="periodo" aria-label="Periodo"><option value="1">Hoy</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="0">Todo</option></select></div>
+  <div class="cifras" id="cifras"></div>
+</div></section>
+
+<!-- PRODUCTOS -->
+<style>
+#buscar{max-width:360px;margin:16px 0 4px}
+.prod{display:grid;grid-template-columns:1.5fr 2.4fr auto;gap:12px 24px;align-items:center;padding:16px 0;border-bottom:2px solid var(--suave)}
+.prod h3{margin:0;font-size:19px;line-height:1.2;overflow-wrap:anywhere}.prod h3+span{font-weight:700}
+.baja{color:var(--alerta);font-weight:900!important}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+dt{font-size:14px}dd{margin:0;font-weight:900;font-size:18px}.gana{color:var(--gana)}
+.acc{display:flex;gap:8px;flex-wrap:wrap}.acc input{width:64px;text-align:center}
+@media(max-width:860px){.prod{grid-template-columns:1fr}}
+</style>
+<main>
+<section class="banda"><div class="centro">
+  <div class="cab"><h2>Productos</h2><button class="pri" id="nuevo">Agregar producto</button></div>
+  <input id="buscar" type="search" placeholder="Buscar producto" aria-label="Buscar producto">
+  <div id="lista"></div>
+</div></section>
+
+<!-- ENTRADAS Y SALIDAS -->
+<style>
+#movs{background:var(--suave)}
+#movs button{background:var(--bg)}#movs button[aria-pressed=true]{background:var(--rojo);color:#fff}
+#hist{list-style:none;margin:14px 0 0;padding:0}
+#hist li{display:grid;grid-template-columns:5.5em 1fr auto;gap:4px 14px;align-items:center;padding:10px 0;border-bottom:2px solid var(--bg)}
+#hist small{display:block;font-size:14px}#hist .der2{text-align:right}
+.ent{font-weight:900}.sal{font-weight:900;color:var(--gana)}
+details{margin-top:26px}summary{font-weight:900;min-height:44px;cursor:pointer}
+</style>
+<section class="banda" id="movs"><div class="centro">
+  <div class="cab"><h2>Entradas y salidas</h2><div class="acc" id="tipos"><button data-t="" aria-pressed="true">Todo</button><button data-t="entrada" aria-pressed="false">Entradas</button><button data-t="salida" aria-pressed="false">Salidas</button></div></div>
+  <ul id="hist"></ul>
+  <button id="masmovs" hidden>Ver más</button>
+  <details><summary>Respaldo de tus datos</summary>
+    <p>Todo se guarda en este dispositivo y navegador. Copia el respaldo seguido y mándatelo por WhatsApp o correo; si cambias de teléfono, pégalo aquí.</p>
+    <textarea id="respaldo" rows="4" aria-label="Texto del respaldo"></textarea>
+    <div class="acc" style="margin-top:10px"><button id="copiar">Copiar respaldo</button><button id="restaurar">Restaurar lo pegado</button></div>
+  </details>
+  <p id="estado" role="status"></p>
+</div></section>
+</main>
+
+<!-- VENTANA para agregar, surtir o editar -->
+<style>
+dialog{width:min(560px,calc(100vw - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:20px;padding:22px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#210806b0}
+form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+form label{font-weight:900}form label>*{display:block;margin-top:4px;font-weight:500}
+form label>span{font-weight:900;margin:0}form{align-items:end}
+.todo{grid-column:1/-1}
+fieldset{display:flex;gap:8px;border:0;margin:0;padding:0}legend{font-weight:900;padding:0 0 4px}
+fieldset label{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;background:var(--suave);cursor:pointer}
+fieldset input{width:20px;min-height:20px;margin:0!important;accent-color:var(--rojo)}
+#calculo{background:var(--amarillo);color:var(--cafe);border-radius:14px;padding:14px;margin:0}
+#calculo b{font-size:20px}
+form .acc{justify-content:flex-end}
+</style>
+<dialog id="ventana" aria-labelledby="titulo">
+  <h2 id="titulo"></h2>
+  <form id="forma">
+    <label class="todo" id="cNombre">Producto<input id="fNombre" maxlength="40" required autocomplete="off"></label>
+    <label class="todo" id="cTipo">Cómo se ve en el estante<select id="fTipo"><option value="bolsa">Bolsa</option><option value="botella">Botella</option><option value="lata">Lata</option><option value="caja">Caja</option></select></label>
+    <fieldset class="todo" id="cCompra"><legend>¿Cómo lo compraste?</legend>
+      <label><input type="radio" name="compra" id="fPieza" value="pieza" checked>Por pieza</label>
+      <label><input type="radio" name="compra" id="fPaquete" value="paquete">Por paquete</label></fieldset>
+    <label><span id="tCosto"></span><input id="fCosto" type="number" min="0" step="any" inputmode="decimal" required></label>
+    <label id="cTrae">Piezas que trae cada paquete<input id="fTrae" type="number" min="1" step="1" inputmode="numeric"></label>
+    <label><span id="tCant"></span><input id="fCant" type="number" min="0" step="1" inputmode="numeric" required></label>
+    <label>Lo vendes a (por pieza)<input id="fPrecio" type="number" min="0" step="any" inputmode="decimal" required></label>
+    <label id="cMin">Avísame cuando queden<input id="fMin" type="number" min="0" step="1" inputmode="numeric" value="5"></label>
+    <p class="todo" id="calculo"></p>
+    <div class="todo acc"><button type="button" id="borrar">Borrar producto</button><button type="button" id="cerrar">Cancelar</button><button class="pri">Guardar</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../configuracion.js"></script>
+<script src="../conexion.js"></script>
+<script src="../estante3d.js"></script>
+<script>
+{
+  // ---------- 1. HERRAMIENTAS ----------
+  const $ = id => document.getElementById(id);
+  const pesos = n => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n);
+  // Convierte lo que escribe la persona en texto seguro para la página
+  const txt = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const piezas = n => n === 1 ? '1 pieza' : n + ' piezas';
+  const CLAVE = 'registro-tienda-v1';   // nombre con el que se guarda en el navegador
+
+  // ---------- 2. DATOS ----------
+  // Producto: n=nombre, t=tipo, costo y precio POR PIEZA, q=cuántas quedan, min=aviso
+  // Movimiento: tipo entrada/salida/ajuste, q=piezas, f=fecha
+  function ejemplos() {
+    const lista = [['Papas doradas','bolsa',13,20,12],['Churritos','bolsa',10,18,3],['Palomitas','bolsa',11,18,8],
+      ['Refresco','botella',14,20,18],['Jugo','botella',15,22,6],['Atún','lata',17,23,10],
+      ['Arroz','caja',26,32,7],['Frijol','caja',33,40,4],['Galletas','caja',13,18,9]];
+    const prods = lista.map((p, i) => ({ id: 'e' + i, n: p[0], t: p[1], costo: p[2], precio: p[3], q: p[4], min: 4 }));
+    const mov = (i, tipo, q) => ({ id: 'm' + i + tipo, tipo, pid: 'e' + i, n: prods[i].n, q, costo: prods[i].costo, precio: prods[i].precio, f: Date.now() });
+    return { nombre: '', muestra: true, prods, movs: [mov(0,'entrada',24), mov(3,'entrada',24), mov(0,'salida',4), mov(3,'salida',6), mov(8,'salida',2)] };
+  }
+  const valido = d => d && Array.isArray(d.prods) && Array.isArray(d.movs)
+    && d.prods.every(p => p.id && typeof p.n === 'string' && [p.costo, p.precio, p.q].every(Number.isFinite))
+    && d.movs.every(m => m.id && typeof m.n === 'string' && [m.q, m.costo, m.precio, m.f].every(Number.isFinite));
+
+  let datos = ejemplos();
+  try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (valido(g)) datos = g; } catch {}
+  let elegido = datos.prods[0]?.id, pagina = 0, verTipo = '', cuantos = 15, modo = 'nuevo', editando = null;
+  let pedidos = [], conocidos = null, dentro = false, dejarDeOir = null, espera, ultimo = '', sonido;   // pedidos de clientes
+
+  function guardar(mensaje = '') {
+    try { localStorage.setItem(CLAVE, JSON.stringify(datos)); $('estado').textContent = mensaje; }
+    catch { $('estado').textContent = 'No se pudo guardar en este navegador. Copia tu respaldo antes de cerrar.'; }
+    pintar();
+  }
+  const buscarProd = id => datos.prods.find(p => p.id === id);
+  const anotar = (tipo, p, q, costo = p.costo) =>
+    datos.movs.unshift({ id: nuevoId(), tipo, pid: p.id, n: p.n, q, costo, precio: p.precio, f: Date.now() });
+
+  // ---------- 3. VENDER: baja las existencias y anota la salida ----------
+  function vender(id, cant) {
+    const p = buscarProd(id);
+    if (!p || !Number.isInteger(cant) || cant < 1) return;
+    elegido = id;
+    if (cant > p.q) { pintar(); $('estado').textContent = ''; avisar(id, `Solo quedan ${p.q}`); return; }
+    p.q -= cant;
+    anotar('salida', p, cant);
+    pagina = Math.floor(datos.prods.indexOf(p) / 9);
+    guardar();
+    estante.animar(p);
+  }
+  function avisar(id, texto) {
+    const e = document.querySelector(`[data-quedan="${CSS.escape(id)}"]`);
+    if (e) { e.textContent = texto; e.className = 'baja'; }
+    const s = $('selq'); if (s && id === elegido) s.textContent = texto;
+  }
+
+  // ---------- 4. PINTAR LA PÁGINA ----------
+  function pintar() {
+    $('aviso').hidden = !datos.muestra;
+    if (document.activeElement !== $('nombre')) $('nombre').value = datos.nombre || '';
+    pintarElegido(); pintarDinero(); pintarLista(); pintarMovs(); armarEstante(); pintarPedidos(); publicar();
+  }
+  function pintarElegido() {
+    const p = buscarProd(elegido) || datos.prods[0];
+    elegido = p?.id;
+    $('sel').innerHTML = !p ? '<span class="cifra">Tu estante está vacío</span><p>Agrega tu primer producto para verlo aquí.</p><button class="pri" data-nuevo>Agregar producto</button>'
+      : `<span class="cifra">${txt(p.n)}</span><p><span id="selq">${p.q ? 'Quedan ' + piezas(p.q) : 'Agotado'}</span>. Ganas ${pesos(p.precio - p.costo)} por pieza.</p>
+         <button class="pri" data-vende ${p.q ? '' : 'disabled'}>${p.q ? 'Vender 1 a ' + pesos(p.precio) : 'Ya no hay, toca Surtir'}</button>`;
+  }
+  function pintarDinero() {
+    const dias = Number($('periodo').value), desde = new Date();
+    desde.setHours(0, 0, 0, 0); desde.setDate(desde.getDate() - dias + 1);
+    const m = datos.movs.filter(x => !dias || x.f >= desde.getTime());
+    const suma = (tipo, f) => m.filter(x => x.tipo === tipo).reduce((s, x) => s + f(x) * x.q, 0);
+    const cifras = [['Ganancia de lo vendido', suma('salida', x => x.precio - x.costo)], ['Vendiste', suma('salida', x => x.precio)],
+      ['Compraste', suma('entrada', x => x.costo)], ['Mercancía que tienes ahora', datos.prods.reduce((s, p) => s + p.q * p.costo, 0)]];
+    $('cifras').innerHTML = cifras.map(c => `<div><span class="cifra">${pesos(c[1])}</span>${c[0]}</div>`).join('');
+  }
+  function pintarLista() {
+    const b = $('buscar').value.trim().toLowerCase();
+    const l = datos.prods.filter(p => p.n.toLowerCase().includes(b));
+    $('lista').innerHTML = l.map(p => `<article class="prod" data-id="${txt(p.id)}">
+      <div><h3>${txt(p.n)}</h3><span data-quedan="${txt(p.id)}" class="${p.q <= p.min ? 'baja' : ''}">${p.q ? 'Quedan ' + piezas(p.q) : 'Agotado'}${p.q && p.q <= p.min ? ', hay que surtir' : ''}</span></div>
+      <dl><div><dt>Te cuesta</dt><dd>${pesos(p.costo)}</dd></div><div><dt>Lo vendes</dt><dd>${pesos(p.precio)}</dd></div><div><dt>Ganas</dt><dd class="${p.precio > p.costo ? 'gana' : 'baja'}">${pesos(p.precio - p.costo)}</dd></div></dl>
+      <div class="acc"><input type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="Piezas de ${txt(p.n)} a vender"><button class="pri" data-a="vender">Vender</button><button data-a="surtir">Surtir</button><button data-a="editar">Editar</button></div>
+    </article>`).join('') || `<p>${b ? 'No hay productos con ese nombre.' : 'Todavía no hay productos.'}</p>`;
+  }
+  function pintarMovs() {
+    const l = datos.movs.filter(m => !verTipo || m.tipo === verTipo);
+    const fecha = f => new Date(f).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const nombres = { entrada: 'Entró', salida: 'Salió', ajuste: 'Ajuste' };
+    $('hist').innerHTML = l.slice(0, cuantos).map(m => `<li>
+      <span class="${m.tipo === 'salida' ? 'sal' : 'ent'}">${nombres[m.tipo] || ''}<small>${m.tipo === 'salida' ? '−' : m.q > 0 ? '+' : '−'}${Math.abs(m.q)}</small></span>
+      <span><b>${txt(m.n)}</b><small>${fecha(m.f)}</small></span>
+      <span class="der2">${m.tipo === 'salida' ? `Ganaste ${pesos((m.precio - m.costo) * m.q)}<br><button data-cancela="${txt(m.id)}">Cancelar venta</button>` : m.tipo === 'entrada' ? `Costó ${pesos(m.costo * m.q)}` : 'Corrección'}</span></li>`).join('') || '<li><span></span><span>Aquí aparecerá lo que entra y lo que sale.</span></li>';
+    $('masmovs').hidden = l.length <= cuantos;
+  }
+
+  // ---------- 5. VENTANA: agregar, surtir y editar ----------
+  const num = id => Number($(id).value) || 0;
+  const porPaquete = () => modo !== 'editar' && $('fPaquete').checked;
+  // Saca el costo por pieza y cuántas piezas entran
+  function compra() {
+    return porPaquete() ? { costo: num('fCosto') / Math.max(1, num('fTrae')), q: num('fCant') * num('fTrae') } : { costo: num('fCosto'), q: num('fCant') };
+  }
+  function calcular() {
+    const paq = porPaquete();
+    $('cTrae').hidden = !paq; $('fTrae').required = paq;
+    $('tCosto').textContent = paq ? 'Costo de cada paquete' : 'Costo por pieza';
+    $('tCant').textContent = paq ? 'Cuántos paquetes' : modo === 'editar' ? 'Piezas que hay ahora' : 'Cuántas piezas';
+    const c = compra(), g = num('fPrecio') - c.costo;
+    $('calculo').innerHTML = !$('fCosto').value || !$('fPrecio').value || paq && !num('fTrae') ? 'Escribe el costo y el precio para ver tu ganancia.'
+      : `Cada pieza te cuesta ${pesos(c.costo)}.<br><b>${g > 0 ? 'Ganas ' + pesos(g) + ' por pieza' : g < 0 ? 'Pierdes ' + pesos(-g) + ' por pieza' : 'No ganas nada con ese precio'}</b>${c.q && g > 0 ? `<br>Si vendes ${c.q === 1 ? 'esa pieza' : 'las ' + c.q}: ${pesos(g * c.q)} de ganancia.` : ''}`;
+  }
+  function abrir(m, id) {
+    modo = m; editando = id || null;
+    const p = buscarProd(id);
+    $('forma').reset();
+    $('titulo').textContent = m === 'nuevo' ? 'Agregar producto' : (m === 'surtir' ? 'Surtir ' : 'Editar ') + p.n;
+    for (const c of ['cNombre', 'cTipo', 'cMin']) $(c).hidden = m === 'surtir';
+    $('cCompra').hidden = m === 'editar'; $('borrar').hidden = m !== 'editar'; $('borrar').textContent = 'Borrar producto';
+    $('fNombre').required = m !== 'surtir'; $('fCant').min = m === 'editar' ? 0 : 1;
+    if (p) {
+      $('fNombre').value = p.n; $('fTipo').value = p.t; $('fPrecio').value = p.precio; $('fMin').value = p.min;
+      if (m === 'editar') { $('fCosto').value = +p.costo.toFixed(4); $('fCant').value = p.q; }
+    }
+    calcular();
+    if (!$('ventana').open) $('ventana').showModal();
+  }
+  $('forma').addEventListener('input', calcular);
+  $('forma').addEventListener('submit', e => {
+    e.preventDefault();
+    const c = compra(), precio = num('fPrecio'), nombre = $('fNombre').value.trim();
+    if (modo !== 'surtir' && !nombre) { $('fNombre').value = ''; $('fNombre').reportValidity(); return; }
+    let p = buscarProd(editando);
+    if (modo === 'nuevo') {
+      p = { id: nuevoId(), n: nombre, t: $('fTipo').value, costo: c.costo, precio, q: c.q, min: num('fMin') };
+      datos.prods.push(p); anotar('entrada', p, c.q);
+    } else if (modo === 'surtir') {
+      // Si el costo cambió, se promedia con las piezas que ya tenías
+      p.costo = (p.q * p.costo + c.q * c.costo) / (p.q + c.q);
+      p.q += c.q; p.precio = precio; anotar('entrada', p, c.q, c.costo);
+    } else {
+      const dif = c.q - p.q;
+      if (Math.abs(p.costo - c.costo) > .0001) p.costo = c.costo;
+      Object.assign(p, { n: nombre, t: $('fTipo').value, precio, q: c.q, min: num('fMin') });
+      if (dif) anotar('ajuste', p, dif);
+    }
+    elegido = p.id; pagina = Math.floor(datos.prods.indexOf(p) / 9);
+    $('ventana').close(); guardar('Guardado en este dispositivo.');
+  });
+  $('cerrar').onclick = () => $('ventana').close();
+  $('borrar').onclick = e => {   // pide un segundo toque para no borrar por accidente
+    if (e.target.textContent !== 'Sí, borrar') { e.target.textContent = 'Sí, borrar'; return; }
+    datos.prods = datos.prods.filter(p => p.id !== editando);
+    $('ventana').close(); guardar('Producto borrado. Sus movimientos se conservan.');
+  };
+
+  // ---------- 6. BOTONES ----------
+  $('nuevo').onclick = () => abrir('nuevo');
+  $('sel').onclick = e => { if (e.target.closest('[data-vende]')) vender(elegido, 1); if (e.target.closest('[data-nuevo]')) abrir('nuevo'); };
+  $('lista').onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const fila = b.closest('.prod'), id = fila.dataset.id;
+    if (b.dataset.a === 'vender') vender(id, Number(fila.querySelector('input').value)); else abrir(b.dataset.a, id);
+  };
+  $('hist').onclick = e => {
+    const b = e.target.closest('[data-cancela]'); if (!b) return;
+    if (b.textContent !== '¿Seguro? Sí') { b.textContent = '¿Seguro? Sí'; return; }
+    const m = datos.movs.find(x => x.id === b.dataset.cancela), p = buscarProd(m.pid);
+    if (p) p.q += m.q;   // las piezas regresan al estante
+    datos.movs = datos.movs.filter(x => x !== m); guardar('Venta cancelada.');
+  };
+  $('tipos').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    verTipo = b.dataset.t; cuantos = 15;
+    for (const x of $('tipos').children) x.setAttribute('aria-pressed', x === b);
+    pintarMovs();
+  };
+  $('masmovs').onclick = () => { cuantos += 30; pintarMovs(); };
+  $('buscar').oninput = pintarLista;
+  $('periodo').onchange = pintarDinero;
+  $('nombre').oninput = e => { datos.nombre = e.target.value; publicar(); try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch {} };
+  $('limpiar').onclick = () => { const ej = id => /^e\d$/.test(id);   // solo borra los ejemplos, no lo que ya agregaste
+    datos = { nombre: datos.nombre, muestra: false, prods: datos.prods.filter(p => !ej(p.id)), movs: datos.movs.filter(m => !ej(m.pid)) }; pagina = 0; guardar(); };
+  $('copiar').onclick = async () => {
+    $('respaldo').value = JSON.stringify(datos);
+    try { await navigator.clipboard.writeText($('respaldo').value); $('estado').textContent = 'Respaldo copiado.'; }
+    catch { $('respaldo').select(); $('estado').textContent = 'Copia el texto seleccionado.'; }
+  };
+  $('restaurar').onclick = e => {
+    let d; try { d = JSON.parse($('respaldo').value); } catch {}
+    if (!valido(d)) { $('estado').textContent = 'Ese texto no es un respaldo válido. No se cambió nada.'; return; }
+    if (e.target.textContent !== 'Sí, reemplazar todo') { e.target.textContent = 'Sí, reemplazar todo'; return; }
+    e.target.textContent = 'Restaurar lo pegado'; datos = d; pagina = 0; guardar('Respaldo restaurado.');
+  };
+
+  // ---------- PEDIDOS DE CLIENTES ----------
+  // Pasos: nuevo -> aceptado (aparta piezas) -> listo -> entregado (descuenta y suma ganancia)
+  const falla = e => { console.error(e); $('avisoPed').textContent = e?.code === 'permission-denied' ? 'Esta cuenta no tiene permiso. Revisa el UID en las reglas de Firestore.' : 'No hay conexión con los pedidos. Revisa tu Internet y vuelve a cargar la página.'; };
+  const apartadas = (id, menos) => pedidos.filter(o => o.id !== menos && ['aceptado', 'listo'].includes(o.estado))
+    .reduce((s, o) => s + o.items.filter(i => i.id === id).reduce((t, i) => t + i.q, 0), 0);
+  // Qué falta en el estante para poder surtir un pedido
+  const faltantes = o => {
+    const pide = {}; o.items.forEach(i => pide[i.id] = (pide[i.id] || 0) + i.q);
+    return Object.keys(pide).flatMap(id => {
+      const p = buscarProd(id), hay = p ? Math.max(0, p.q - apartadas(id, o.id)) : 0;
+      return hay < pide[id] ? [`${p?.n || o.items.find(i => i.id === id).n}: hay ${hay} y pide ${pide[id]}`] : [];
+    });
+  };
+  function recibir(lista) {
+    const llego = conocidos && lista.some(o => o.estado === 'nuevo' && !conocidos.has(o.id));
+    conocidos = new Set(lista.map(o => o.id)); pedidos = lista;
+    if (llego) sonar();
+    pintarPedidos(); publicar();
+  }
+  function sonar() {   // timbre corto; el navegador lo permite después del primer toque
+    try {
+      sonido = sonido || new AudioContext();
+      [660, 880].forEach((hz, i) => { const o = sonido.createOscillator(), g = sonido.createGain(), t = sonido.currentTime + i * .18; o.frequency.value = hz; g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(sonido.destination); o.start(t); o.stop(t + .3); });
+    } catch {}
+  }
+  // Manda a los clientes nombre, precio y existencias. El costo y la ganancia NUNCA se mandan.
+  function publicar() {
+    if (!dentro || Conexion.real && (datos.muestra || !datos.prods.length)) return;
+    clearTimeout(espera);
+    espera = setTimeout(() => {
+      const c = { nombre: datos.nombre || '', productos: datos.prods.map(p => ({ id: p.id, n: p.n, t: p.t, precio: p.precio, hay: Math.max(0, p.q - apartadas(p.id)) })) };
+      const t = JSON.stringify(c); if (t === ultimo) return;
+      Conexion.publicar(c).then(() => ultimo = t).catch(falla);
+    }, 400);
+  }
+  function pintarPedidos() {
+    const nuevos = pedidos.filter(o => o.estado === 'nuevo').length;
+    $('tPedidos').textContent = nuevos ? (nuevos === 1 ? '1 pedido nuevo' : nuevos + ' pedidos nuevos') : 'Pedidos de clientes';
+    $('alerta').hidden = !nuevos; $('alerta').textContent = $('tPedidos').textContent + '. Toca para ver';
+    document.title = (nuevos ? `(${nuevos}) ` : '') + 'Registro de la tienda';
+    $('acceso').hidden = dentro; $('salir').hidden = !dentro || !Conexion.real;
+    const dice = { nuevo: 'Nuevo', aceptado: 'Aceptado, hay que prepararlo', listo: 'Listo para entregar', entregado: 'Entregado', rechazado: 'No se entregó' };
+    const tarjeta = o => {
+      const total = o.items.reduce((s, i) => s + (buscarProd(i.id)?.precio || 0) * i.q, 0), abierto = !['entregado', 'rechazado'].includes(o.estado), falta = abierto ? faltantes(o) : [];
+      const botones = { nuevo: ['aceptado', 'Aceptar', 'Rechazar'], aceptado: ['listo', 'Ya está listo', 'Cancelar'], listo: ['entregado', 'Entregado y pagado', 'Cancelar'] }[o.estado];
+      const wa = o.tel.length === 10 ? '52' + o.tel : o.tel;
+      return `<article class="ped ${o.estado}" data-ped="${txt(o.id)}"><h3>${txt(o.nombre || 'Sin nombre')}</h3>
+        <p><b>${dice[o.estado]}</b>, ${new Date(o.f).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
+        <ul>${o.items.map(i => `<li>${i.q} × ${txt(buscarProd(i.id)?.n || i.n)}</li>`).join('')}</ul>
+        ${o.nota ? `<p>Nota: ${txt(o.nota)}</p>` : ''}
+        <span class="cifra">${pesos(abierto ? total : o.total)}</span>
+        ${abierto && Math.abs(total - o.total) > .01 ? `<p class="baja">El cliente vio ${pesos(o.total)}. El precio cambió, avísale.</p>` : ''}
+        ${falta.length ? `<p class="baja">No alcanza. ${txt(falta.join('. '))}.</p>` : ''}
+        <p>Tel. ${txt(o.tel)} <a href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a></p>
+        ${botones ? `<div class="acc"><button class="pri" data-pasa="${botones[0]}" ${falta.length ? 'disabled' : ''}>${botones[1]}</button><button data-pasa="rechazado">${botones[2]}</button></div>` : ''}</article>`;
+    };
+    const activos = pedidos.filter(o => !['entregado', 'rechazado'].includes(o.estado)), hechos = pedidos.filter(o => !activos.includes(o)).slice(0, 20);
+    $('nuevos').innerHTML = !dentro ? '' : activos.map(tarjeta).join('') || '<p>Cuando un cliente haga un pedido, aparecerá aquí al momento.</p>';
+    $('term').hidden = !hechos.length; $('hechos').innerHTML = hechos.map(tarjeta).join('');
+  }
+  $('pedidos').addEventListener('click', async e => {
+    const b = e.target.closest('[data-pasa]'); if (!b) return;
+    const o = pedidos.find(x => x.id === b.closest('.ped').dataset.ped), pasa = b.dataset.pasa;
+    if (pasa === 'rechazado' && b.textContent !== '¿Seguro? Sí') { b.textContent = '¿Seguro? Sí'; return; }
+    if (pasa !== 'rechazado' && faltantes(o).length) { pintarPedidos(); return; }
+    b.disabled = true; $('avisoPed').textContent = '';
+    if (pasa === 'entregado' && !datos.movs.some(m => m.ped === o.id)) {   // evita contarlo dos veces
+      for (const i of o.items) { const p = buscarProd(i.id); p.q -= i.q; anotar('salida', p, i.q); datos.movs[0].ped = o.id; }
+      guardar();
+    }
+    try { await Conexion.estado(o.id, pasa); } catch (err) { falla(err); pintarPedidos(); }
+  });
+  $('acceso').addEventListener('submit', async e => {
+    e.preventDefault(); $('avisoPed').textContent = 'Entrando…';
+    try { await Conexion.entrar($('correo').value.trim(), $('clave').value); $('avisoPed').textContent = ''; }
+    catch (err) { $('avisoPed').textContent = err?.code === 'auth/network-request-failed' ? 'No hay Internet.' : 'No se pudo entrar. Revisa el correo y la contraseña.'; }
+    $('clave').value = '';
+  });
+  $('alerta').onclick = () => $('pedidos').scrollIntoView();
+  $('salir').onclick = () => { pedidos = []; conocidos = null; Conexion.salir().catch(falla); };
+
+  // ---------- 7. ESTANTE 3D (el código está en estante3d.js) ----------
+  const estante = crearEstante($('vista'), id => { elegido = id; pintarElegido(); armarEstante(); });
+  function armarEstante() {
+    const total = Math.max(1, Math.ceil(datos.prods.length / 9)); pagina = Math.max(0, Math.min(pagina, total - 1));
+    $('pag').hidden = total < 2; $('numpag').textContent = `Estante ${pagina + 1} de ${total}`;
+    estante.pintar(datos.prods, pagina, p => p.id === elegido, p => `${p.n}: ${p.q}`);
+  }
+  $('ant').onclick = () => { pagina--; armarEstante(); };
+  $('sig').onclick = () => { pagina++; armarEstante(); };
+
+  // ---------- 8. ARRANQUE ----------
+  pintar();
+  Conexion.sesion(entro => {
+    dentro = entro; pintarPedidos();
+    dejarDeOir?.(); dejarDeOir = null;
+    if (entro) { publicar(); dejarDeOir = Conexion.pedidos(recibir, falla); }
+  }, falla);
+
+  // Si la página se actualiza mientras llenas un producto, conserva lo escrito
+  const campos = ['fNombre', 'fTipo', 'fCosto', 'fTrae', 'fCant', 'fPrecio', 'fMin'], hot = window.claude?.hot;
+  hot?.snapshot?.(() => ({ datos, abierta: $('ventana').open, modo, editando, paq: $('fPaquete').checked, v: campos.map(c => $(c).value) }));
+  const volver = d => {
+    if (valido(d?.datos)) { datos = d.datos; pintar(); }
+    if (d?.abierta && (d.modo === 'nuevo' || buscarProd(d.editando))) { abrir(d.modo, d.editando); $('fPaquete').checked = d.paq; campos.forEach((c, i) => $(c).value = d.v[i]); calcular(); }
+  };
+  if (hot?.ready) hot.ready(volver); else volver(hot?.data);
+}
+</script>
+</body>
+</html>

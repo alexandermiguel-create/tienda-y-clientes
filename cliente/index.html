@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haz tu pedido</title>
+<meta name="claude:search" content="Página para que los clientes de una tienda de frituras y abarrotes hagan su pedido. Eligen productos en un estante 3D rojo y amarillo, ven el total, mandan el pedido y siguen su avance. Tienda en línea, catálogo, pedidos.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* COLORES: los mismos de la página del dueño */
+:root{color-scheme:light dark;--rojo:#cf2118;--amarillo:#ffc72c;--cafe:#35100c;--bg:light-dark(#fff,#210806);--ink:light-dark(#35100c,#fff1e4);--suave:light-dark(#ffefc4,#45170f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding-bottom:76px;background:var(--bg);color:var(--ink);font:500 17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.cifra{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;overflow-wrap:anywhere}
+h2{font-size:32px}
+.banda{padding:clamp(24px,4vw,48px) max(5vw,16px)}.centro{max-width:1160px;margin:auto}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--suave);font-weight:900;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+.pri{background:var(--amarillo);color:var(--cafe)}
+:focus-visible{outline:3px solid #1673e6;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- PORTADA con el estante 3D -->
+<style>
+header{background:var(--rojo);color:#fff}
+.arriba{display:grid;grid-template-columns:1fr 1.4fr;gap:8px 36px;align-items:center;max-width:1240px;margin:auto;padding:24px max(5vw,16px)}
+h1{font-size:clamp(36px,6vw,52px)}
+#vista{height:clamp(320px,46vw,480px);touch-action:pan-y;cursor:grab}#vista canvas{display:block}
+.pag{display:flex;align-items:center;justify-content:center;gap:12px}.pag button{background:#fff;color:var(--cafe)}
+@media(max-width:680px){.arriba{grid-template-columns:1fr}.arriba p{margin:8px 0 0}}
+</style>
+<header><div class="arriba">
+  <div><h1 id="tienda">Nuestra tienda</h1><p>Toca un producto del estante para agregarlo a tu pedido. Pagas cuando lo recibes.</p></div>
+  <div><div id="vista" role="img" aria-label="Estante 3D con los productos; también están en la lista de abajo"></div>
+  <div class="pag" id="pag" hidden><button id="ant" aria-label="Estante anterior">‹</button><span id="numpag"></span><button id="sig" aria-label="Estante siguiente">›</button></div></div>
+</div></header>
+
+<!-- SEGUIMIENTO del pedido que ya mandó -->
+<style>
+#sigue{background:var(--amarillo);color:var(--cafe)}
+.pasos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}
+.pasos div{border-top:10px solid #fff;padding-top:8px;font-weight:700;font-size:15px}
+.pasos .ya{border-color:var(--rojo);font-weight:900}
+#sigue button{background:#fff;color:var(--cafe)}
+</style>
+<section class="banda" id="sigue" hidden><div class="centro" aria-live="polite">
+  <h2 id="tSigue"></h2><div class="pasos" id="pasos"></div><p id="dSigue"></p><button id="otro">Hacer otro pedido</button>
+</div></section>
+
+<!-- LISTA de productos -->
+<style>
+#lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));column-gap:40px;margin-top:10px}
+.prod{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:2px solid var(--suave)}
+.prod b{display:block;line-height:1.25;overflow-wrap:anywhere}.prod small{font-size:14px}.precio{font-weight:900;font-size:20px}
+.cant{display:flex;align-items:center;gap:4px;flex:none}.cant span{min-width:26px;text-align:center;font-weight:900}.cant button{width:44px;padding:0;font-size:22px}
+</style>
+<main>
+<section class="banda" id="productos"><div class="centro"><h2>Productos</h2><div id="lista"><p>Cargando productos…</p></div></div></section>
+
+<!-- PEDIDO: resumen y datos del cliente -->
+<style>
+#pedido{background:var(--suave)}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:20px 56px;margin-top:16px}
+#resumen{list-style:none;margin:0;padding:0}#resumen li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:2px solid var(--bg)}
+#total{font-size:40px;margin-top:16px}
+label{display:block;font-weight:900;margin-bottom:14px}
+label input,label textarea{display:block;width:100%;min-height:48px;margin-top:4px;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);font-weight:500}
+#enviar{width:100%;min-height:54px;background:var(--rojo);color:#fff;font-size:18px}
+#barra{position:fixed;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(5vw,16px) max(12px,env(safe-area-inset-bottom));background:var(--cafe);color:#fff;font-weight:900}
+@media(max-width:680px){.dos{grid-template-columns:1fr}}
+</style>
+<section class="banda" id="pedido"><div class="centro"><h2>Tu pedido</h2>
+  <div class="dos">
+    <div><ul id="resumen"></ul><p class="cifra" id="total"></p></div>
+    <form id="forma">
+      <label>Tu nombre<input id="nombre" maxlength="60" autocomplete="name" required></label>
+      <label>Tu teléfono (10 números)<input id="tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" required></label>
+      <label>Nota (opcional)<textarea id="nota" rows="2" maxlength="300" placeholder="Con salsa, paso a las 5…"></textarea></label>
+      <button id="enviar">Mandar pedido</button>
+      <p id="aviso" role="status"></p>
+      <small>La tienda usará tu nombre y teléfono para atender tu pedido.</small>
+    </form>
+  </div>
+</div></section>
+</main>
+<div id="barra" hidden><span id="tBarra"></span><button class="pri" id="ver">Ver pedido</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../configuracion.js"></script>
+<script src="../conexion.js"></script>
+<script src="../estante3d.js"></script>
+<script>
+{
+  // ---------- 1. HERRAMIENTAS Y DATOS ----------
+  const $ = id => document.getElementById(id);
+  const pesos = n => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n);
+  const txt = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const recordar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const memoria = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  let prods = [], carrito = memoria('cliente-carrito') || {}, pagina = 0, dejar = null, enviando = false;
+  const buscar = id => prods.find(p => p.id === id);
+  const elegidos = () => prods.filter(p => carrito[p.id] > 0);
+  const sumar = () => elegidos().reduce((s, p) => s + p.precio * carrito[p.id], 0);
+
+  // ---------- 2. AGREGAR Y QUITAR ----------
+  function cambiar(id, n) {
+    const p = buscar(id); if (!p || enviando) return;
+    const antes = carrito[id] || 0, ahora = Math.max(0, Math.min(p.q, antes + n));
+    carrito[id] = ahora; recordar('cliente-carrito', carrito);
+    $('aviso').textContent = ''; pintar();
+    if (ahora > antes) estante.animar(p);
+  }
+  const estante = crearEstante($('vista'), id => cambiar(id, 1));
+
+  // ---------- 3. PINTAR ----------
+  function pintar() {
+    const total = Math.max(1, Math.ceil(prods.length / 9)); pagina = Math.max(0, Math.min(pagina, total - 1));
+    $('pag').hidden = total < 2; $('numpag').textContent = `Estante ${pagina + 1} de ${total}`;
+    estante.pintar(prods, pagina, p => carrito[p.id] > 0, p => `${p.n} ${pesos(p.precio).replace('.00', '')}`);
+
+    $('lista').innerHTML = prods.map(p => { const c = carrito[p.id] || 0; return `<div class="prod" data-id="${txt(p.id)}">
+      <div><b>${txt(p.n)}</b><span class="precio">${pesos(p.precio)}</span> <small>${!p.q ? 'Agotado' : c >= p.q ? 'Ya no hay más' : p.q <= 5 ? 'Quedan ' + p.q : ''}</small></div>
+      <div class="cant"><button data-n="-1" aria-label="Quitar ${txt(p.n)}" ${c ? '' : 'disabled'}>−</button><span>${c}</span><button class="pri" data-n="1" aria-label="Agregar ${txt(p.n)}" ${c < p.q ? '' : 'disabled'}>+</button></div></div>`; }).join('') || '<p>La tienda todavía no tiene productos. Vuelve pronto.</p>';
+
+    const e = elegidos(), piezas = e.reduce((s, p) => s + carrito[p.id], 0);
+    $('resumen').innerHTML = e.map(p => `<li><span>${carrito[p.id]} × ${txt(p.n)}</span><b>${pesos(p.precio * carrito[p.id])}</b></li>`).join('') || '<li>Todavía no agregas nada.</li>';
+    $('total').textContent = 'Total: ' + pesos(sumar());
+    $('enviar').disabled = !e.length || enviando;
+    $('barra').hidden = !e.length;
+    $('tBarra').textContent = `${piezas === 1 ? '1 producto' : piezas + ' productos'}, ${pesos(sumar())}`;
+  }
+
+  // ---------- 4. RECIBIR EL CATÁLOGO DEL DUEÑO, en vivo ----------
+  Conexion.catalogo(c => {
+    $('tienda').textContent = c?.nombre || 'Nuestra tienda';
+    document.title = c?.nombre ? 'Pedidos en ' + c.nombre : 'Haz tu pedido';
+    prods = (c?.productos || []).map(p => ({ id: String(p.id), n: String(p.n), t: p.t, precio: Number(p.precio) || 0, q: Number(p.hay) || 0, min: 0 }));
+    let menos = false;   // si ya no alcanza, baja la cantidad y avisa
+    for (const p of prods) if (carrito[p.id] > p.q) { carrito[p.id] = p.q; menos = true; }
+    if (menos) $('aviso').textContent = 'Cambió lo que hay en la tienda y ajustamos tu pedido. Revísalo.';
+    pintar();
+  }, e => { console.error(e); $('lista').innerHTML = '<p>No pudimos cargar los productos. Revisa tu Internet y vuelve a cargar la página.</p>'; });
+
+  // ---------- 5. MANDAR EL PEDIDO ----------
+  $('forma').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const e = elegidos(); if (!e.length || enviando) return;
+    const nombre = $('nombre').value.trim(), tel = $('tel').value.replace(/\D/g, '');
+    if (!nombre) { $('aviso').textContent = 'Escribe tu nombre.'; $('nombre').focus(); return; }
+    if (tel.length < 10 || tel.length > 15) { $('aviso').textContent = 'Escribe tu teléfono con 10 números.'; $('tel').focus(); return; }
+    enviando = true; pintar(); $('aviso').textContent = 'Mandando tu pedido…';
+    const lento = setTimeout(() => $('aviso').textContent = 'Está tardando. Deja esta página abierta; se mandará cuando vuelva el Internet.', 10000);
+    try {
+      const id = await Conexion.enviar({ nombre, tel, nota: $('nota').value.trim(), total: sumar(), items: e.map(p => ({ id: p.id, n: p.n, q: carrito[p.id] })) });
+      carrito = {}; recordar('cliente-carrito', carrito); recordar('cliente-datos', { nombre, tel }); recordar('cliente-pedido', id);
+      $('nota').value = ''; $('aviso').textContent = '';
+      seguir(id); $('sigue').scrollIntoView({ block: 'start' });
+    } catch (err) { console.error(err); $('aviso').textContent = 'No se pudo mandar. Tu pedido sigue aquí; inténtalo otra vez.'; }
+    clearTimeout(lento); enviando = false; pintar();
+  });
+
+  // ---------- 6. SEGUIR EL PEDIDO ----------
+  let siguiendo = null;
+  function seguir(id) {
+    dejar?.(); siguiendo = id;
+    dejar = Conexion.miPedido(id, o => {
+      if (siguiendo !== id) return;
+      $('sigue').hidden = !o; if (!o) return;
+      const orden = ['nuevo', 'aceptado', 'listo', 'entregado'], va = orden.indexOf(o.estado), no = o.estado === 'rechazado';
+      $('tSigue').textContent = no ? 'La tienda no pudo surtir tu pedido' : ['Tu pedido ya llegó a la tienda', 'La tienda está preparando tu pedido', '¡Tu pedido está listo!', 'Pedido entregado, ¡gracias!'][va];
+      $('pasos').hidden = no;
+      $('pasos').innerHTML = ['Recibido', 'Aceptado', 'Listo', 'Entregado'].map((n, i) => `<div class="${i <= va ? 'ya' : ''}">${n}</div>`).join('');
+      $('dSigue').textContent = `${o.items.map(i => i.q + ' × ' + i.n).join(', ')}. Total: ${pesos(o.total)}.`;
+    }, e => console.error(e));
+  }
+  $('otro').onclick = () => { dejar?.(); siguiendo = null; recordar('cliente-pedido', null); $('sigue').hidden = true; };
+
+  // ---------- 7. BOTONES Y ARRANQUE ----------
+  $('lista').onclick = e => { const b = e.target.closest('[data-n]'); if (b) cambiar(b.closest('.prod').dataset.id, Number(b.dataset.n)); };
+  $('ver').onclick = () => $('pedido').scrollIntoView({ block: 'start' });
+  $('ant').onclick = () => { pagina--; pintar(); };
+  $('sig').onclick = () => { pagina++; pintar(); };
+  const yo = memoria('cliente-datos'); if (yo) { $('nombre').value = yo.nombre || ''; $('tel').value = yo.tel || ''; }
+  const mio = memoria('cliente-pedido'); if (mio) seguir(mio);
+}
+</script>
+</body>
+</html>
